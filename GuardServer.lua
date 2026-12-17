@@ -1,4 +1,4 @@
--- Client-side Guard Script met GUI voor Executor
+-- Client-side Guard Script met sleepbare GUI voor Executor
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -342,7 +342,7 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 end)
 
--- Maak GUI in CoreGui of PlayerGui
+-- GUI in CoreGui of PlayerGui
 local parentGui = (gethui and gethui()) or game:GetService("CoreGui")
 if not pcall(function() parentGui.Name = "CoreGui" end) then
 	parentGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -358,6 +358,7 @@ frame.Size = UDim2.new(0, 220, 0, 260)
 frame.Position = UDim2.new(0.5, -110, 0.5, -130)
 frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
 frame.BorderSizePixel = 0
+frame.Active = true
 frame.Parent = screenGui
 
 local title = Instance.new("TextLabel")
@@ -421,4 +422,40 @@ makeBtn("Stop / Verwijder", 215, function()
 	stopGuard()
 end)
 
-print("Jojo Guard GUI geladen!")
+-- Sleep-functionaliteit voor het frame
+local dragging = false
+local dragInput, dragStart, startPos
+
+frame.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = frame.Position
+
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+frame.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then
+		local delta = input.Position - dragStart
+		frame.Position = UDim2.new(
+			startPos.X.Scale,
+			startPos.X.Offset + delta.X,
+			startPos.Y.Scale,
+			startPos.Y.Offset + delta.Y
+		)
+	end
+end)
+
+print("Jojo Guard GUI met sleepfunctie geladen!")
