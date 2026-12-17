@@ -1,6 +1,7 @@
--- Client-side version voor executor
+-- Client-side Guard Script voor Executor
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local LocalPlayer = Players.LocalPlayer
 
 local OFFSET = Vector3.new(0, 2.5, 4)
@@ -298,6 +299,7 @@ local function spawnGuard()
 	activeGuard = data
 end
 
+-- Chat trigger
 LocalPlayer.Chatted:Connect(function(message)
 	local msg = string.lower(message)
 
@@ -324,3 +326,35 @@ LocalPlayer.Chatted:Connect(function(message)
 		end
 	end
 end)
+
+-- Sneltoetsen (G = spawn, H = stop)
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+	if input.KeyCode == Enum.KeyCode.G then
+		spawnGuard()
+	elseif input.KeyCode == Enum.KeyCode.H then
+		stopGuard()
+	end
+end)
+
+-- GUI knop
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "JojoGuardGUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local button = Instance.new("TextButton")
+button.Size = UDim2.new(0, 120, 0, 40)
+button.Position = UDim2.new(1, -130, 0, 60)
+button.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+button.TextColor3 = Color3.fromRGB(255, 255, 255)
+button.Text = "Guard Come (G)"
+button.Font = Enum.Font.GothamBold
+button.TextScaled = true
+button.Parent = screenGui
+
+button.MouseButton1Click:Connect(function()
+	spawnGuard()
+end)
+
+print("Guard executor script geladen! Druk op G of typ /jojo come.")
