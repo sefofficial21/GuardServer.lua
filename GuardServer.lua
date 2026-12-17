@@ -1,17 +1,10 @@
--- Script in ServerScriptService
+-- Client-side version voor executor
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local remote = ReplicatedStorage:FindFirstChild("GuardRemote")
-if not remote then
-	remote = Instance.new("RemoteEvent")
-	remote.Name = "GuardRemote"
-	remote.Parent = ReplicatedStorage
-end
+local LocalPlayer = Players.LocalPlayer
 
 local OFFSET = Vector3.new(0, 2.5, 4)
-local activeGuards = {}
+local activeGuard = nil
 
 local function createNoobModel()
 	local model = Instance.new("Model")
@@ -84,24 +77,23 @@ local function sayBubble(model, text)
 	end)
 end
 
-local function stopGuard(player)
-	local data = activeGuards[player]
-	if not data then return end
-	if data.connection then
-		data.connection:Disconnect()
+local function stopGuard()
+	if activeGuard then
+		if activeGuard.connection then
+			activeGuard.connection:Disconnect()
+		end
+		if activeGuard.model then
+			activeGuard.model:Destroy()
+		end
+		activeGuard = nil
 	end
-	if data.model then
-		data.model:Destroy()
-	end
-	activeGuards[player] = nil
 end
 
-local function spawnGuard(player)
-	if not player.Character then return end
-	stopGuard(player)
+local function spawnGuard()
+	stopGuard()
 
-	local character = player.Character
-	local hrp = character:FindFirstChild("HumanoidRootPart")
+	local character = LocalPlayer.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart")
 	if not hrp then return end
 
 	local model, torso, head, leftArm, rightArm, leftLeg, rightLeg = createNoobModel()
@@ -142,18 +134,16 @@ local function spawnGuard(player)
 
 	data.connection = RunService.Heartbeat:Connect(function(dt)
 		if not model.Parent then return end
-		local char = player.Character
+		local char = LocalPlayer.Character
 		local playerHRP = char and char:FindFirstChild("HumanoidRootPart")
 		if not playerHRP then return end
 
 		t = t + dt * 1.8
-
 		local breath = math.sin(t) * 0.04
 		local sway = math.sin(t * 0.7) * 0.06
 		local armWave = math.sin(t * 1.2) * 0.08
 		local flyWave = math.sin(t * 6) * 0.12
 
-		-- Opstijgen uit de grond
 		if data.rising then
 			data.riseAlpha = data.riseAlpha + dt * 4.5
 			local alpha = math.clamp(data.riseAlpha, 0, 1)
@@ -180,7 +170,6 @@ local function spawnGuard(player)
 			return
 		end
 
-		-- Vliegend terugkeren na /jojo follow
 		if data.returning then
 			local targetCF = playerHRP.CFrame * CFrame.new(OFFSET) * CFrame.Angles(0, math.rad(180), 0)
 			local myPos = torso.Position
@@ -206,7 +195,6 @@ local function spawnGuard(player)
 			end
 		end
 
-		-- Vechten
 		if data.target and data.target.Character then
 			local targetHRP = data.target.Character:FindFirstChild("HumanoidRootPart")
 			if targetHRP then
@@ -242,7 +230,6 @@ local function spawnGuard(player)
 			end
 		end
 
-		-- Stand modus
 		if not data.following and not data.returning then
 			local torsoCF = torso.CFrame
 			head.CFrame = torsoCF * baseHeadOffset * CFrame.Angles(breath, math.rad(4), 0)
@@ -255,13 +242,11 @@ local function spawnGuard(player)
 			return
 		end
 
-		-- Volg modus (met inhaal-systeem als je te ver weg bent)
 		local targetCF = playerHRP.CFrame * CFrame.new(OFFSET) * CFrame.Angles(0, math.rad(180), 0)
 		local myPos = torso.Position
 		local targetPos = targetCF.Position
 		local distToPlayer = (targetPos - myPos).Magnitude
 
-		-- Als de speler te ver weg is (meer dan 50 studs), vlieg direct in Superman-houding naar ze toe
 		if distToPlayer > 50 then
 			local dir = (targetPos - myPos).Unit
 			local newPos = myPos + dir * math.clamp(dt * 80, 0, distToPlayer)
@@ -310,41 +295,32 @@ local function spawnGuard(player)
 		rightLeg.CFrame = torsoCF * baseLegOffsetR * rlStill:Lerp(rlFly, flyBlend)
 	end)
 
-	activeGuards[player] = data
+	activeGuard = data
 end
 
-remote.OnServerEvent:Connect(function(player, action, targetName)
-	local data = activeGuards[player]
+LocalPlayer.Chatted:Connect(function(message)
+	local msg = string.lower(message)
 
-	if action == "summon" then
-		if not data then
-			spawnGuard(player)
+	if msg == "/jojo come" or msg == "/jojo summon" then
+		spawnGuard()
+	elseif msg == "/jojo desummon" or msg == "/jojo stop" then
+		stopGuard()
+	elseif msg == "/jojo stand" then
+		if activeGuard then
+			activeGuard.following = false
+			activeGuard.returning = false
 		end
-	elseif action == "desummon" then
-		stopGuard(player)
-	elseif action == "fight" then
+	elseif msg == "/jojo follow" then
+		if activeGuard then
+			activeGuard.following = false
+			activeGuard.returning = true
+		end
+	elseif string.sub(msg, 1, 11) == "/jojo fight" then
+		local targetName = string.sub(message, 13)
 		local targetPlayer = Players:FindFirstChild(targetName)
-		if targetPlayer and data then
-			data.target = targetPlayer
-			data.returning = false
-		end
-	elseif action == "stop" then
-		if data then
-			data.target = nil
-		end
-	elseif action == "stand" then
-		if data then
-			data.following = false
-			data.returning = false
-		end
-	elseif action == "follow" then
-		if data then
-			data.following = false
-			data.returning = true
+		if targetPlayer and activeGuard then
+			activeGuard.target = targetPlayer
+			activeGuard.returning = false
 		end
 	end
-end)
-
-Players.PlayerRemoving:Connect(function(player)
-	stopGuard(player)
 end)
