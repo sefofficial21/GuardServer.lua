@@ -1,4 +1,4 @@
--- Client-side Guard Script voor Executor
+-- Client-side Guard Script met GUI voor Executor
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -6,6 +6,7 @@ local LocalPlayer = Players.LocalPlayer
 
 local OFFSET = Vector3.new(0, 2.5, 4)
 local activeGuard = nil
+local isActivated = false
 
 local function createNoobModel()
 	local model = Instance.new("Model")
@@ -299,13 +300,16 @@ local function spawnGuard()
 	activeGuard = data
 end
 
--- Chat trigger
 LocalPlayer.Chatted:Connect(function(message)
 	local msg = string.lower(message)
 
 	if msg == "/jojo come" or msg == "/jojo summon" then
-		spawnGuard()
+		if not isActivated then
+			isActivated = true
+			spawnGuard()
+		end
 	elseif msg == "/jojo desummon" or msg == "/jojo stop" then
+		isActivated = false
 		stopGuard()
 	elseif msg == "/jojo stand" then
 		if activeGuard then
@@ -327,34 +331,94 @@ LocalPlayer.Chatted:Connect(function(message)
 	end
 end)
 
--- Sneltoetsen (G = spawn, H = stop)
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then return end
 	if input.KeyCode == Enum.KeyCode.G then
+		isActivated = true
 		spawnGuard()
 	elseif input.KeyCode == Enum.KeyCode.H then
+		isActivated = false
 		stopGuard()
 	end
 end)
 
--- GUI knop
+-- Maak GUI in CoreGui of PlayerGui
+local parentGui = (gethui and gethui()) or game:GetService("CoreGui")
+if not pcall(function() parentGui.Name = "CoreGui" end) then
+	parentGui = LocalPlayer:WaitForChild("PlayerGui")
+end
+
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "JojoGuardGUI"
 screenGui.ResetOnSpawn = false
-screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+screenGui.Parent = parentGui
 
-local button = Instance.new("TextButton")
-button.Size = UDim2.new(0, 120, 0, 40)
-button.Position = UDim2.new(1, -130, 0, 60)
-button.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-button.TextColor3 = Color3.fromRGB(255, 255, 255)
-button.Text = "Guard Come (G)"
-button.Font = Enum.Font.GothamBold
-button.TextScaled = true
-button.Parent = screenGui
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 220, 0, 260)
+frame.Position = UDim2.new(0.5, -110, 0.5, -130)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+frame.BorderSizePixel = 0
+frame.Parent = screenGui
 
-button.MouseButton1Click:Connect(function()
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 35)
+title.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+title.Text = "JOJO GUARD"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.GothamBold
+title.TextScaled = true
+title.Parent = frame
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -20, 0, 30)
+status.Position = UDim2.new(0, 10, 0, 40)
+status.BackgroundTransparency = 1
+status.Text = "Status: INACTIEF"
+status.TextColor3 = Color3.fromRGB(255, 80, 80)
+status.Font = Enum.Font.GothamBold
+status.TextScaled = true
+status.Parent = frame
+
+local function makeBtn(text, yPos, callback)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -20, 0, 35)
+	btn.Position = UDim2.new(0, 10, 0, yPos)
+	btn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Text = text
+	btn.Font = Enum.Font.Gotham
+	btn.TextScaled = true
+	btn.Parent = frame
+	btn.MouseButton1Click:Connect(callback)
+	return btn
+end
+
+makeBtn("Activeer (kom tevoorschijn)", 80, function()
+	isActivated = true
+	status.Text = "Status: ACTIEF"
+	status.TextColor3 = Color3.fromRGB(80, 255, 80)
 	spawnGuard()
 end)
 
-print("Guard executor script geladen! Druk op G of typ /jojo come.")
+makeBtn("Stand (blijf staan)", 125, function()
+	if activeGuard then
+		activeGuard.following = false
+		activeGuard.returning = false
+	end
+end)
+
+makeBtn("Follow (volg mij)", 170, function()
+	if activeGuard then
+		activeGuard.following = false
+		activeGuard.returning = true
+	end
+end)
+
+makeBtn("Stop / Verwijder", 215, function()
+	isActivated = false
+	status.Text = "Status: INACTIEF"
+	status.TextColor3 = Color3.fromRGB(255, 80, 80)
+	stopGuard()
+end)
+
+print("Jojo Guard GUI geladen!")
